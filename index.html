@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#03050b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2303050b'/%3E%3Cpath d='M42 7H19L7 57h15l5-20h11l-5 20h15L57 7H42zm-9 12h9l-2 8h-9l2-8z' fill='%2353f6ff'/%3E%3C/svg%3E">
+  <title>NEON//DRIFT — Cidade aberta</title>
+  <style>
+    :root { color-scheme: dark; --cyan: #53f6ff; --pink: #ff3cac; --ink: #03050b; --panel: rgba(4, 10, 20, .72); --line: rgba(83, 246, 255, .25); }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--ink); }
+    body { color: #e9feff; font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace; }
+    button { font: inherit; }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; }
+    #vignette, #scanlines { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+    #vignette { background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(0, 0, 0, .56) 120%); }
+    #scanlines { opacity: .12; background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(80, 220, 255, .09) 4px); }
+    .hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; text-transform: uppercase; letter-spacing: .1em; }
+    .topbar { position: absolute; top: max(20px, env(safe-area-inset-top)); left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: flex-start; }
+    .brand { border-left: 2px solid var(--cyan); padding-left: 12px; text-shadow: 0 0 16px rgba(83, 246, 255, .6); }
+    .brand strong { display: block; font-size: clamp(16px, 2vw, 23px); font-style: italic; letter-spacing: .04em; }
+    .brand strong span { color: var(--pink); }
+    .brand small, .micro { color: #85a6b4; font-size: 9px; letter-spacing: .18em; }
+    .brand small { display: block; margin-top: 6px; }
+    .top-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .action-row { display: flex; gap: 8px; }
+    .icon-button { pointer-events: auto; cursor: pointer; color: var(--cyan); background: var(--panel); border: 1px solid var(--line); padding: 9px 12px; font-size: 10px; letter-spacing: .1em; backdrop-filter: blur(8px); }
+    .icon-button:hover, .icon-button:focus-visible { border-color: var(--cyan); box-shadow: 0 0 18px rgba(83, 246, 255, .18); outline: none; }
+    .icon-button:disabled { opacity: .35; cursor: default; box-shadow: none; }
+    .text-button { pointer-events: auto; cursor: pointer; margin: 14px 0 0 14px; padding: 9px 4px; border: 0; border-bottom: 1px solid rgba(83, 246, 255, .3); background: none; color: #8bb4c2; font-size: 9px; letter-spacing: .16em; }
+    .text-button:hover, .text-button:focus-visible { color: var(--cyan); border-color: var(--cyan); outline: none; }
+    .text-button[hidden] { display: none; }
+    #render-status { color: #668794; font-size: 8px; }
+    .speed-panel { position: absolute; left: 26px; bottom: max(26px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; }
+    #speed { min-width: 148px; font-family: Impact, "Arial Narrow", sans-serif; font-size: clamp(66px, 9vw, 104px); line-height: .78; letter-spacing: -.035em; font-style: italic; color: #f2ffff; text-shadow: 3px 0 0 rgba(255, 60, 172, .5), 0 0 24px rgba(83, 246, 255, .3); }
+    .speed-unit { color: var(--cyan); font-size: 11px; padding-bottom: 3px; }
+    #gear { display: block; color: #7996a3; font-size: 10px; margin-top: 9px; }
+    .drift-panel { position: absolute; left: 50%; bottom: max(29px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(310px, 34vw); text-align: center; }
+    #drift-label { color: #91aeb9; font-size: 10px; transition: color .15s, text-shadow .15s; }
+    #drift-label.active { color: var(--pink); text-shadow: 0 0 16px var(--pink); }
+    #drift-score { margin-top: 5px; font-size: 19px; font-weight: 700; letter-spacing: .06em; }
+    #drift-chain { color: var(--cyan); font-size: 10px; min-height: 14px; margin-left: 8px; }
+    .drift-track { height: 2px; background: rgba(255, 255, 255, .1); margin-top: 10px; overflow: hidden; }
+    #drift-fill { width: 0; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--pink)); box-shadow: 0 0 10px var(--pink); transition: width .08s linear; }
+    .map-panel { position: absolute; right: 25px; bottom: max(25px, env(safe-area-inset-bottom)); width: 184px; }
+    #minimap { display: block; width: 184px; height: 184px; background: rgba(2, 8, 16, .72); border: 1px solid var(--line); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+    .map-caption { display: flex; justify-content: space-between; color: #6f929f; font-size: 8px; margin-top: 7px; }
+    #district { color: var(--cyan); }
+    .controls { position: absolute; left: 50%; top: max(23px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 16px; color: #6c8d99; font-size: 8px; white-space: nowrap; }
+    .controls b { color: #c9faff; font-weight: 400; }
+    #toast { position: absolute; left: 50%; top: 18%; transform: translate(-50%, -8px); color: var(--cyan); font-size: 10px; opacity: 0; transition: opacity .2s, transform .2s; text-shadow: 0 0 12px var(--cyan); }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .boot { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: radial-gradient(circle at 50% 60%, rgba(8, 28, 44, .82), rgba(1, 3, 8, .97)); transition: opacity .65s, visibility .65s; }
+    .boot.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .boot-card { width: min(620px, calc(100vw - 40px)); padding: 42px; border-left: 1px solid var(--cyan); position: relative; }
+    .boot-card::before { content: "07"; position: absolute; right: 0; top: -22px; font: 120px/1 Impact, sans-serif; color: rgba(83, 246, 255, .035); }
+    .eyebrow { color: var(--cyan); font-size: 9px; letter-spacing: .35em; }
+    .boot h1 { margin: 12px 0 4px; font: italic clamp(50px, 10vw, 90px)/.95 Impact, "Arial Narrow", sans-serif; letter-spacing: -.02em; }
+    .boot h1 span { color: var(--pink); text-shadow: 0 0 24px rgba(255, 60, 172, .35); }
+    .boot p { max-width: 450px; color: #7899a7; font-size: 11px; line-height: 1.8; letter-spacing: .06em; }
+    #start-button { pointer-events: auto; cursor: pointer; margin-top: 20px; min-width: 230px; padding: 15px 22px; border: 1px solid var(--cyan); color: #021014; background: var(--cyan); font-weight: 700; font-size: 11px; letter-spacing: .15em; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+    #start-button:disabled { cursor: wait; color: #60808c; border-color: #28434e; background: #0a1820; }
+    #start-button:not(:disabled):hover { box-shadow: 0 0 30px rgba(83, 246, 255, .35); }
+    #boot-error { color: #ff7eaf; white-space: pre-line; }
+    @media (max-width: 760px) {
+      .controls { top: auto; bottom: 220px; gap: 9px; flex-wrap: wrap; justify-content: center; width: 90%; }
+      .drift-panel { bottom: 115px; width: 55vw; }
+      .map-panel { width: 126px; } #minimap { width: 126px; height: 126px; }
+      .speed-panel { left: 18px; } #speed { min-width: 95px; font-size: 62px; }
+      .topbar { left: 16px; right: 16px; } .boot-card { padding: 25px; }
+    }
+    @media (prefers-reduced-motion: reduce) { #scanlines { display: none; } }
+
+  </style>
+</head>
+<body>
+  <canvas id="game" aria-label="Jogo de corridas 3D Neon Drift"></canvas>
+  <div id="vignette"></div><div id="scanlines"></div>
+  <main class="hud" aria-label="Interface do jogo">
+    <div class="topbar">
+      <div class="brand"><strong>NEON<span>//</span>DRIFT</strong><small>Setor 07 · chuva intensa</small></div>
+      <div class="top-actions">
+        <div class="action-row">
+          <button id="menu-button" class="icon-button" type="button" disabled>MENU</button>
+          <button id="audio-button" class="icon-button" type="button" aria-pressed="false">SOM: OFF</button>
+        </div>
+        <span id="render-status">A INICIAR RENDER</span>
+      </div>
+    </div>
+    <div class="controls"><span><b>WASD</b> / setas · conduzir</span><span><b>Espaço</b> · drift</span><span><b>R</b> · reposicionar</span><span><b>Esc</b> · menu</span></div>
+    <section class="speed-panel" aria-label="Velocidade"><div><span id="speed">000</span><span id="gear">N</span></div><span class="speed-unit">km/h</span></section>
+    <section class="drift-panel" aria-label="Pontuação de drift">
+      <div id="drift-label">Drift standby</div>
+      <div><span id="drift-score">000000</span><span id="drift-chain"></span></div>
+      <div class="drift-track"><div id="drift-fill"></div></div>
+    </section>
+    <section class="map-panel" aria-label="Minimapa"><canvas id="minimap" width="368" height="368"></canvas><div class="map-caption"><span>N ↑</span><span id="district">NEON GRID</span></div></section>
+    <div id="toast" role="status"></div>
+  </main>
+  <section id="boot" class="boot" aria-label="Menu inicial">
+    <div class="boot-card">
+      <div class="eyebrow" id="boot-eyebrow">Midnight arcade protocol</div>
+      <h1>NEON<span>//</span><br>DRIFT</h1>
+      <p id="boot-description">Uma cidade aberta, asfalto molhado e nenhuma rota obrigatória. Acelera, atravessa a grelha e mantém o carro de lado para somar pontos.</p>
+      <button id="start-button" type="button" disabled>A CARREGAR CIDADE...</button>
+      <button id="restart-button" class="text-button" type="button" hidden>NOVA SESSÃO</button>
+      <p id="boot-error" role="alert"></p>
+    </div>
+  </section>
+
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+
+  <script type="module">
+    'use strict';
+
+    // Configuração central: unidades de distância em metros e tempo em segundos.
+    const CONFIG = Object.freeze({
+      gridLines: 7, pitch: 88, roadWidth: 26,
+      get blockSize() { return this.pitch - this.roadWidth; },
+      get halfCity() { return (this.gridLines - 1) * this.pitch / 2; },
+      get worldLimit() { return this.halfCity + this.roadWidth / 2; },
+      fixedStep: 1 / 120, maxSpeed: 58, maxReverse: 15,
+      carRadius: 1.03, rainDrops: 1300, seed: 7072026, impactThreshold: 4.5
+    });
+    const $ = (id) => document.getElementById(id);
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
+    const nearestRoad = (value) => clamp(Math.round(value / CONFIG.pitch) * CONFIG.pitch, -CONFIG.halfCity, CONFIG.halfCity);
+    function mulberry32(seed) {
+      return () => {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    class TextureFactory {
+      constructor(THREE) { this.THREE = THREE; this.random = mulberry32(CONFIG.seed); }
+      canvas(width, height) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        return [canvas, canvas.getContext('2d')];
+      }
+      finish(canvas, repeat = false) {
+        const T = this.THREE, texture = new T.CanvasTexture(canvas);
+        texture.colorSpace = T.SRGBColorSpace;
+        if (repeat) texture.wrapS = texture.wrapT = T.RepeatWrapping;
+        texture.anisotropy = 4;
+        return texture;
+      }
+      noise(ctx, width, height, count, light = false) {
+        for (let i = 0; i < count; i++) {
+          const shade = Math.floor((light ? 70 : 10) + this.random() * 35);
+          ctx.fillStyle = `rgba(${shade},${shade + 3},${shade + 7},${.08 + this.random() * .2})`;
+          const size = this.random() < .94 ? 1 : 2;
+          ctx.fillRect(this.random() * width, this.random() * height, size, size);
+        }
+      }
+      asphalt() {
+        const [canvas, ctx] = this.canvas(256, 256);
+        ctx.fillStyle = '#111923'; ctx.fillRect(0, 0, 256, 256);
+        this.noise(ctx, 256, 256, 12000, true);
+        for (let i = 0; i < 18; i++) {
+          ctx.strokeStyle = 'rgba(2,5,10,.16)'; ctx.lineWidth = .5 + this.random();
+          ctx.beginPath(); ctx.moveTo(this.random() * 256, this.random() * 256);
+          ctx.lineTo(this.random() * 256, this.random() * 256); ctx.stroke();
+        }
+        const texture = this.finish(canvas, true); texture.repeat.set(45, 45);
+        return texture;
+      }
+      cityTile() {
+        const [canvas, ctx] = this.canvas(768, 768), road = 221, center = 384;
+        ctx.fillStyle = '#202c37'; ctx.fillRect(0, 0, 768, 768);
+        ctx.fillStyle = '#111923'; ctx.fillRect(center - road / 2, 0, road, 768); ctx.fillRect(0, center - road / 2, 768, road);
+        this.noise(ctx, 768, 768, 16000, true);
+        ctx.fillStyle = 'rgba(160,215,220,.5)';
+        for (const p of [center - road / 2 + 12, center + road / 2 - 12]) {
+          ctx.fillRect(p, 0, 2, center - road / 2); ctx.fillRect(p, center + road / 2, 2, center - road / 2);
+          ctx.fillRect(0, p, center - road / 2, 2); ctx.fillRect(center + road / 2, p, center - road / 2, 2);
+        }
+        ctx.fillStyle = 'rgba(195,228,216,.62)';
+        for (let p = 12; p < 768; p += 80) {
+          if (Math.abs(p - center) < road / 2 + 35) continue;
+          ctx.fillRect(center - 2, p, 4, 38); ctx.fillRect(p, center - 2, 38, 4);
+        }
+        ctx.fillStyle = 'rgba(150,190,198,.5)';
+        for (let stripe = -4; stripe <= 4; stripe++) for (const side of [-1, 1]) {
+          const along = center + stripe * 19, cross = center + side * (road / 2 + 32);
+          ctx.fillRect(along - 5, cross - 27, 10, 54); ctx.fillRect(cross - 27, along - 5, 54, 10);
+        }
+        return this.finish(canvas, true);
+      }
+      facade(accent, seed) {
+        const random = mulberry32(seed), [canvas, ctx] = this.canvas(256, 512);
+        ctx.fillStyle = '#080d16'; ctx.fillRect(0, 0, 256, 512);
+        for (let y = 12; y < 500; y += 25) {
+          for (let x = 10; x < 250; x += 24) {
+            const lit = random() > .48;
+            ctx.fillStyle = lit ? accent : (random() > .5 ? '#101f2b' : '#050911');
+            ctx.globalAlpha = lit ? .35 + random() * .65 : 1;
+            ctx.fillRect(x, y, 14, 10);
+            if (lit && random() > .7) { ctx.globalAlpha = .18; ctx.fillRect(x - 2, y - 2, 18, 14); }
+          }
+        }
+        ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(85,130,150,.15)'; ctx.lineWidth = 2;
+        for (let x = 0; x < 256; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
+        return this.finish(canvas);
+      }
+      sign(text, accent) {
+        const [canvas, ctx] = this.canvas(512, 128);
+        ctx.fillStyle = 'rgba(2,5,14,.94)'; ctx.fillRect(0, 0, 512, 128);
+        ctx.strokeStyle = accent; ctx.lineWidth = 5; ctx.strokeRect(5, 5, 502, 118);
+        ctx.shadowColor = accent; ctx.shadowBlur = 18; ctx.fillStyle = accent;
+        ctx.font = 'italic bold 58px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, 256, 67, 460);
+        ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(20, 102, 472, 2);
+        return this.finish(canvas);
+      }
+    }
+
+
+    class City {
+      constructor(T, scene, textures) {
+        this.T = T; this.scene = scene; this.textures = textures;
+        this.random = mulberry32(CONFIG.seed + 1);
+        this.obstacles = []; this.buildings = [];
+        this.roadLines = Array.from({ length: CONFIG.gridLines }, (_, i) => (i - (CONFIG.gridLines - 1) / 2) * CONFIG.pitch);
+      }
+      mesh(geometry, material, position) {
+        const mesh = new this.T.Mesh(geometry, material);
+        if (position) mesh.position.set(...position);
+        this.scene.add(mesh); return mesh;
+      }
+      addObstacle(x, z, width, depth, type = 'building') {
+        const box = { minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2, type };
+        this.obstacles.push(box); return box;
+      }
+      build() {
+        const T = this.T, size = CONFIG.worldLimit * 2;
+        const groundMat = new T.MeshStandardMaterial({ map: this.textures.asphalt(), color: 0x64717d, roughness: .42, metalness: .58 });
+        const ground = this.mesh(new T.PlaneGeometry(900, 900), groundMat, [0, -.08, 0]);
+        ground.rotation.x = -Math.PI / 2;
+        const roadTexture = this.textures.cityTile();
+        const repeat = size / CONFIG.pitch, alignment = .5 - ((repeat * .5) % 1);
+        roadTexture.repeat.set(repeat, repeat);
+        roadTexture.offset.set(alignment, alignment);
+        const roadMat = new T.MeshStandardMaterial({ map: roadTexture, color: 0x9aa6b0, roughness: .38, metalness: .48, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+        const roads = this.mesh(new T.PlaneGeometry(size, size), roadMat, [0, .005, 0]);
+        roads.rotation.x = -Math.PI / 2;
+        this.buildSidewalks();
+        this.buildBlocks();
+        this.buildStreetLights();
+        this.addPuddles();
+        this.buildBoundary();
+        return this;
+      }
+      buildSidewalks() {
+        const T = this.T, transforms = [];
+        for (let ix = 0; ix < CONFIG.gridLines - 1; ix++) {
+          for (let iz = 0; iz < CONFIG.gridLines - 1; iz++) {
+            transforms.push({ x: (this.roadLines[ix] + this.roadLines[ix + 1]) / 2, z: (this.roadLines[iz] + this.roadLines[iz + 1]) / 2 });
+          }
+        }
+        const mesh = new T.InstancedMesh(new T.BoxGeometry(CONFIG.blockSize, .28, CONFIG.blockSize), new T.MeshStandardMaterial({ color: 0x202c37, roughness: .5, metalness: .45 }), transforms.length);
+        const dummy = new T.Object3D();
+        transforms.forEach((p, i) => { dummy.position.set(p.x, .07, p.z); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
+        mesh.receiveShadow = true; this.scene.add(mesh);
+      }
+      buildBlocks() {
+        const T = this.T, buckets = [[], [], []], trim = [], roofs = [];
+        const accents = ['#48deed', '#ed4aa9', '#8077ff'];
+        for (let ix = 0; ix < CONFIG.gridLines - 1; ix++) for (let iz = 0; iz < CONFIG.gridLines - 1; iz++) {
+          const cx = (this.roadLines[ix] + this.roadLines[ix + 1]) / 2;
+          const cz = (this.roadLines[iz] + this.roadLines[iz + 1]) / 2;
+          for (const ox of [-1, 1]) for (const oz of [-1, 1]) {
+            const w = 22 + this.random() * 3.5, d = 22 + this.random() * 3.5;
+            const h = 14 + Math.pow(this.random(), .65) * 50;
+            const x = cx + ox * CONFIG.blockSize / 4, z = cz + oz * CONFIG.blockSize / 4;
+            const variant = Math.floor(this.random() * 3), data = { x, z, w, d, h, variant };
+            buckets[variant].push(data); this.buildings.push(data); this.addObstacle(x, z, w, d);
+            if (this.random() > .35) {
+              trim.push({ x, y: h + .34, z: z - d / 2, sx: w + .2, sy: .09, sz: .11, variant });
+              trim.push({ x: x - w / 2, y: h + .34, z, sx: .11, sy: .09, sz: d, variant });
+            }
+            if (h > 42 && this.random() > .45) roofs.push({ x, z, h });
+            if (this.random() > .68) this.addSign(data, accents[variant]);
+          }
+        }
+        const unit = new T.BoxGeometry(1, 1, 1), dummy = new T.Object3D();
+        buckets.forEach((items, variant) => {
+          const map = this.textures.facade(accents[variant], CONFIG.seed + variant * 97);
+          const mat = new T.MeshStandardMaterial({ map, emissiveMap: map, emissive: new T.Color(accents[variant]), emissiveIntensity: .52, color: 0xa0abb5, roughness: .64, metalness: .4 });
+          const mesh = new T.InstancedMesh(unit, mat, items.length);
+          items.forEach((b, i) => { dummy.position.set(b.x, b.h / 2 + .22, b.z); dummy.scale.set(b.w, b.h, b.d); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
+          this.scene.add(mesh);
+        });
+        const trimMat = new T.MeshBasicMaterial({ color: 0xffffff });
+        const trimMesh = new T.InstancedMesh(unit, trimMat, trim.length);
+        trim.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z); dummy.scale.set(p.sx, p.sy, p.sz); dummy.updateMatrix(); trimMesh.setMatrixAt(i, dummy.matrix);
+          trimMesh.setColorAt(i, new T.Color(accents[p.variant]).multiplyScalar(2.2));
+        });
+        this.scene.add(trimMesh); this.buildAntennas(roofs);
+      }
+      addSign(building, accent) {
+        const T = this.T, words = ['NEON', '夜 CITY', 'DRIFT', '24H', 'NOVA', 'SECTOR 7'];
+        const word = words[Math.floor(this.random() * words.length)], key = `${word}-${accent}`;
+        this.signCache ??= new Map();
+        if (!this.signCache.has(key)) {
+          const material = new T.MeshBasicMaterial({ map: this.textures.sign(word, accent), side: T.DoubleSide, toneMapped: false });
+          this.signCache.set(key, material);
+        }
+        const side = this.random() > .5 ? 1 : -1;
+        const mesh = this.mesh(new T.PlaneGeometry(Math.min(15, building.w * .78), 3.6), this.signCache.get(key));
+        mesh.position.set(building.x, Math.min(building.h * .55, 15), building.z + side * (building.d / 2 + .07));
+        mesh.rotation.y = side < 0 ? Math.PI : 0;
+      }
+      buildAntennas(roofs) {
+        if (!roofs.length) return;
+        const T = this.T, dummy = new T.Object3D();
+        const poles = new T.InstancedMesh(new T.CylinderGeometry(.06, .12, 5, 6), new T.MeshStandardMaterial({ color: 0x344654, metalness: .8, roughness: .3 }), roofs.length);
+        const tips = new T.InstancedMesh(new T.SphereGeometry(.13, 6, 4), new T.MeshBasicMaterial({ color: new T.Color(0xff296d).multiplyScalar(3), toneMapped: false }), roofs.length);
+        roofs.forEach((p, i) => {
+          dummy.position.set(p.x, p.h + 2.7, p.z); dummy.updateMatrix(); poles.setMatrixAt(i, dummy.matrix);
+          dummy.position.y = p.h + 5.25; dummy.updateMatrix(); tips.setMatrixAt(i, dummy.matrix);
+        });
+        this.scene.add(poles, tips);
+      }
+      buildStreetLights() {
+        const T = this.T, lamps = [];
+        for (const line of this.roadLines) for (let along = -CONFIG.halfCity + CONFIG.pitch / 2; along < CONFIG.halfCity; along += CONFIG.pitch) {
+          for (const side of [-1, 1]) {
+            lamps.push({ x: line + side * 14.1, z: along, vertical: true });
+            lamps.push({ x: along, z: line + side * 14.1, vertical: false });
+          }
+        }
+        const poles = new T.InstancedMesh(new T.CylinderGeometry(.065, .11, 5.5, 6), new T.MeshStandardMaterial({ color: 0x263743, roughness: .35, metalness: .85 }), lamps.length);
+        const bulbs = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: new T.Color(0x8defff).multiplyScalar(2.4), toneMapped: false }), lamps.length);
+        const d = new T.Object3D(); let lightCount = 0;
+        lamps.forEach((p, i) => {
+          d.position.set(p.x, 2.82, p.z); d.scale.set(1, 1, 1); d.updateMatrix(); poles.setMatrixAt(i, d.matrix);
+          d.position.y = 5.57; d.scale.set(p.vertical ? .28 : 1.65, .12, p.vertical ? 1.65 : .28); d.updateMatrix(); bulbs.setMatrixAt(i, d.matrix);
+          this.addObstacle(p.x, p.z, .3, .3, 'pole');
+          if (Math.abs(p.x) < 95 && Math.abs(p.z) < 95 && lightCount++ < 8) {
+            const light = new T.PointLight(i % 3 ? 0x47dfff : 0xff3d9f, 18, 25, 2);
+            light.position.set(p.x, 5.3, p.z); this.scene.add(light);
+          }
+        });
+        this.scene.add(poles, bulbs);
+      }
+      addPuddles() {
+        const T = this.T, material = new T.MeshBasicMaterial({ color: 0x4d9fb5, transparent: true, opacity: .07, depthWrite: false });
+        for (let i = 0; i < 36; i++) {
+          const vertical = this.random() > .5, line = this.roadLines[Math.floor(this.random() * this.roadLines.length)];
+          const puddle = this.mesh(new T.CircleGeometry(2 + this.random() * 3, 12), material);
+          puddle.rotation.x = -Math.PI / 2; puddle.scale.y = .25 + this.random() * .35;
+          puddle.position.set(vertical ? line + (this.random() - .5) * 17 : (this.random() - .5) * CONFIG.halfCity * 2, .026, vertical ? (this.random() - .5) * CONFIG.halfCity * 2 : line + (this.random() - .5) * 17);
+          puddle.renderOrder = 1;
+        }
+      }
+      buildBoundary() {
+        const T = this.T, limit = CONFIG.worldLimit, length = limit * 2 + 1;
+        const wallMat = new T.MeshStandardMaterial({ color: 0x101d29, metalness: .75, roughness: .3 });
+        const glowMat = new T.MeshBasicMaterial({ color: new T.Color(0x18bcd4).multiplyScalar(1.8), toneMapped: false });
+        for (const side of [-1, 1]) {
+          this.mesh(new T.BoxGeometry(length, .8, .45), wallMat, [0, .35, side * limit]);
+          this.mesh(new T.BoxGeometry(.45, .8, length), wallMat, [side * limit, .35, 0]);
+          this.mesh(new T.BoxGeometry(length, .055, .12), glowMat, [0, .78, side * (limit - .18)]);
+          this.mesh(new T.BoxGeometry(.12, .055, length), glowMat, [side * (limit - .18), .78, 0]);
+        }
+      }
+    }
+
+
+    class VehicleVisual {
+      constructor(T, scene) {
+        this.T = T; this.root = new T.Group(); this.body = new T.Group();
+        this.wheels = []; this.root.add(this.body); scene.add(this.root);
+        this.materials = {
+          paint: new T.MeshStandardMaterial({ color: 0x238da3, emissive: 0x062d38, emissiveIntensity: .55, metalness: .72, roughness: .24 }),
+          dark: new T.MeshStandardMaterial({ color: 0x101925, metalness: .6, roughness: .32 }),
+          glass: new T.MeshStandardMaterial({ color: 0x102d40, emissive: 0x06141f, emissiveIntensity: .4, metalness: .72, roughness: .16 }),
+          tire: new T.MeshStandardMaterial({ color: 0x050609, roughness: .88 }),
+          rim: new T.MeshStandardMaterial({ color: 0x8aa4b3, metalness: .95, roughness: .2 }),
+          cyan: new T.MeshStandardMaterial({ color: 0x74f7ff, emissive: 0x42e9ff, emissiveIntensity: 4, toneMapped: false }),
+          pink: new T.MeshStandardMaterial({ color: 0xff4d9d, emissive: 0xff167d, emissiveIntensity: 4, toneMapped: false })
+        };
+        this.buildBody(); this.buildWheels(); this.buildLights();
+      }
+      box(parent, size, position, material, rotation = null) {
+        const mesh = new this.T.Mesh(new this.T.BoxGeometry(...size), material);
+        mesh.position.set(...position); if (rotation) mesh.rotation.set(...rotation);
+        parent.add(mesh); return mesh;
+      }
+      buildBody() {
+        const T = this.T, m = this.materials;
+        const outline = new T.Shape();
+        outline.moveTo(-.82, -2.25); outline.lineTo(.82, -2.25); outline.lineTo(1.06, -1.65);
+        outline.lineTo(1.1, 1.45); outline.lineTo(.82, 2.22); outline.lineTo(-.82, 2.22);
+        outline.lineTo(-1.1, 1.45); outline.lineTo(-1.06, -1.65); outline.closePath();
+        const geometry = new T.ExtrudeGeometry(outline, { depth: .43, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: .08, bevelThickness: .07, curveSegments: 1 });
+        geometry.rotateX(-Math.PI / 2);
+        const shell = new T.Mesh(geometry, m.paint); shell.position.y = .4; this.body.add(shell);
+        this.box(this.body, [1.88, .18, 1.32], [0, .91, 1.24], m.paint, [-.055, 0, 0]);
+        this.box(this.body, [1.64, .58, 1.88], [0, 1.13, -.25], m.glass);
+        this.box(this.body, [1.46, .09, 1.13], [0, 1.46, -.38], m.paint);
+        this.box(this.body, [1.7, .09, .28], [0, .84, -2.05], m.dark);
+        this.box(this.body, [2.16, .13, .18], [0, .35, 2.12], m.dark);
+        this.box(this.body, [.06, .34, .06], [-.66, 1.02, -1.82], m.dark);
+        this.box(this.body, [.06, .34, .06], [.66, 1.02, -1.82], m.dark);
+        this.box(this.body, [1.95, .09, .4], [0, 1.2, -1.86], m.paint, [.08, 0, 0]);
+        this.box(this.body, [1.35, .055, .75], [0, .17, 0], m.cyan);
+        this.box(this.body, [.035, .07, 2.5], [-1.095, .54, 0], m.cyan);
+        this.box(this.body, [.035, .07, 2.5], [1.095, .54, 0], m.cyan);
+      }
+      buildWheels() {
+        const T = this.T, m = this.materials;
+        const tireGeo = new T.CylinderGeometry(.42, .42, .32, 20); tireGeo.rotateZ(Math.PI / 2);
+        const rimGeo = new T.CylinderGeometry(.235, .235, .335, 12); rimGeo.rotateZ(Math.PI / 2);
+        const ringGeo = new T.TorusGeometry(.285, .022, 6, 20); ringGeo.rotateY(Math.PI / 2);
+        for (const z of [-1.43, 1.43]) for (const side of [-1, 1]) {
+          const steering = new T.Group(), spin = new T.Group();
+          steering.position.set(side * 1.08, .46, z); steering.add(spin); this.root.add(steering);
+          spin.add(new T.Mesh(tireGeo, m.tire), new T.Mesh(rimGeo, m.rim));
+          const ring = new T.Mesh(ringGeo, z > 0 ? m.cyan : m.pink); ring.position.x = side * .18; spin.add(ring);
+          this.wheels.push({ steering, spin, front: z > 0 });
+        }
+      }
+      buildLights() {
+        const T = this.T, m = this.materials;
+        for (const side of [-1, 1]) {
+          this.box(this.body, [.54, .15, .07], [side * .59, .76, 2.235], m.cyan);
+          const light = new T.SpotLight(0xa5efff, 85, 43, Math.PI / 7, .7, 1.4);
+          light.position.set(side * .58, .82, 2.1);
+          const target = new T.Object3D(); target.position.set(side * .8, .05, 22);
+          this.root.add(light, target); light.target = target;
+        }
+        this.brakeMaterial = m.pink;
+        this.box(this.body, [1.62, .12, .065], [0, .79, -2.24], m.pink);
+        const underglow = new T.PointLight(0x20dfff, 10, 7, 2); underglow.position.set(0, .22, 0); this.root.add(underglow);
+        const rearFill = new T.PointLight(0x56cfff, 24, 13, 2); rearFill.position.set(0, 4.5, -3.5); this.root.add(rearFill);
+      }
+      update(dt, state, active = true) {
+        this.root.position.set(state.x, .035, state.z);
+        this.root.rotation.y = state.heading;
+        const speedFactor = active ? clamp(Math.abs(state.forwardSpeed) / 32, 0, 1) : 0;
+        const rollTarget = active ? state.steer * speedFactor * .075 - state.lateralSpeed * .0025 : 0;
+        const pitchTarget = active ? -state.acceleration * .0035 : 0;
+        this.body.rotation.z = damp(this.body.rotation.z, rollTarget, 7, dt);
+        this.body.rotation.x = damp(this.body.rotation.x, pitchTarget, 6, dt);
+        for (const wheel of this.wheels) {
+          if (wheel.front) wheel.steering.rotation.y = state.steerAngle;
+          if (active) wheel.spin.rotation.x += state.forwardSpeed / .42 * dt;
+        }
+        this.brakeMaterial.emissiveIntensity = damp(this.brakeMaterial.emissiveIntensity, state.braking ? 7 : 3.2, 12, dt);
+      }
+    }
+
+
+    class InputController {
+      constructor() {
+        this.down = new Set();
+        const drivingKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyR', 'Escape']);
+        window.addEventListener('keydown', (event) => {
+          if (drivingKeys.has(event.code)) event.preventDefault();
+          if (event.code === 'Escape') {
+            if (!event.repeat) this.onMenu?.();
+            return;
+          }
+          this.down.add(event.code);
+          if (event.code === 'KeyR' && !event.repeat) this.onReset?.();
+        });
+        window.addEventListener('keyup', (event) => this.down.delete(event.code));
+        window.addEventListener('blur', () => this.down.clear());
+        document.addEventListener('visibilitychange', () => { if (document.hidden) this.down.clear(); });
+      }
+      read() {
+        const left = this.down.has('KeyA') || this.down.has('ArrowLeft');
+        const right = this.down.has('KeyD') || this.down.has('ArrowRight');
+        return {
+          throttle: this.down.has('KeyW') || this.down.has('ArrowUp') ? 1 : 0,
+          brake: this.down.has('KeyS') || this.down.has('ArrowDown') ? 1 : 0,
+          // Com a câmara atrás do carro (+Z), virar à esquerda exige yaw positivo.
+          steer: (left ? 1 : 0) - (right ? 1 : 0),
+          handbrake: this.down.has('Space')
+        };
+      }
+    }
+
+    class SpatialHash {
+      constructor(boxes, cellSize = 32) {
+        this.cellSize = cellSize; this.cells = new Map(); this.results = new Set();
+        boxes.forEach((box) => this.insert(box));
+      }
+      key(x, z) { return `${x},${z}`; }
+      insert(box) {
+        const minX = Math.floor(box.minX / this.cellSize), maxX = Math.floor(box.maxX / this.cellSize);
+        const minZ = Math.floor(box.minZ / this.cellSize), maxZ = Math.floor(box.maxZ / this.cellSize);
+        for (let x = minX; x <= maxX; x++) for (let z = minZ; z <= maxZ; z++) {
+          const key = this.key(x, z);
+          if (!this.cells.has(key)) this.cells.set(key, []);
+          this.cells.get(key).push(box);
+        }
+      }
+      query(x, z, radius) {
+        const result = this.results; result.clear();
+        const minX = Math.floor((x - radius) / this.cellSize), maxX = Math.floor((x + radius) / this.cellSize);
+        const minZ = Math.floor((z - radius) / this.cellSize), maxZ = Math.floor((z + radius) / this.cellSize);
+        for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+          const cell = this.cells.get(this.key(cx, cz));
+          if (cell) for (const box of cell) result.add(box);
+        }
+        return result;
+      }
+    }
+
+    class ArcadeCar {
+      constructor(city) {
+        this.city = city; this.hash = new SpatialHash(city.obstacles);
+        this.score = 0; this.chain = 0; this.chainIdle = 0; this.reset();
+      }
+      resetSession() {
+        this.score = 0; this.chain = 0; this.chainIdle = 0; this.reset();
+      }
+      reset() {
+        this.x = 0; this.z = -18; this.heading = 0; this.vx = 0; this.vz = 0;
+        this.forwardSpeed = 0; this.lateralSpeed = 0; this.steer = 0; this.steerAngle = 0;
+        this.acceleration = 0; this.drifting = false; this.driftAmount = 0; this.driftAngle = 0;
+        this.braking = false; this.handbrake = false; this.chain = 0; this.chainIdle = 0;
+        this.impact = null; this.impactCooldown = 0;
+      }
+      reposition() {
+        const vertical = Math.abs(this.x - nearestRoad(this.x)) < Math.abs(this.z - nearestRoad(this.z));
+        this.x = vertical ? nearestRoad(this.x) : this.x;
+        this.z = vertical ? this.z : nearestRoad(this.z);
+        this.x = clamp(this.x, -CONFIG.halfCity, CONFIG.halfCity);
+        this.z = clamp(this.z, -CONFIG.halfCity, CONFIG.halfCity);
+        this.vx = this.vz = this.forwardSpeed = this.lateralSpeed = 0;
+        this.chain = 0; this.drifting = false; this.driftAmount = 0;
+        this.impact = null; this.impactCooldown = 0;
+      }
+      step(dt, input) {
+        this.impact = null;
+        if (this.impactCooldown > 0) this.impactCooldown = Math.max(0, this.impactCooldown - dt);
+        const previousForward = this.forwardSpeed;
+        const oldSin = Math.sin(this.heading), oldCos = Math.cos(this.heading);
+        const startForward = this.vx * oldSin + this.vz * oldCos;
+        const speed = Math.hypot(this.vx, this.vz);
+        this.handbrake = input.handbrake && speed > 2;
+        this.steer = damp(this.steer, input.steer, 10, dt);
+        const steerLimit = lerp(.62, .25, clamp(speed / CONFIG.maxSpeed, 0, 1));
+        this.steerAngle = this.steer * steerLimit;
+        const steeringGrip = this.handbrake ? 1.15 : .84;
+        const yawRate = startForward / 2.55 * Math.tan(this.steerAngle) * steeringGrip;
+        const maxYaw = this.handbrake ? 1.5 : 2;
+        this.heading += clamp(yawRate, -maxYaw, maxYaw) * dt;
+        // O momento permanece no espaço mundial; só a orientação roda.
+        // A componente lateral no novo referencial é a derrapagem a amortecer.
+        const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
+        let forward = this.vx * sin + this.vz * cos;
+        let lateral = this.vx * cos - this.vz * sin;
+        this.braking = input.brake > 0 && forward > 1;
+        if (input.throttle) {
+          const power = forward < -1 ? 36 : 25 * (1 - clamp(Math.max(0, forward) / CONFIG.maxSpeed, 0, .96));
+          forward += power * dt;
+        }
+        if (input.brake) {
+          const power = forward > 1 ? -42 : -16 * (1 - clamp(Math.max(0, -forward) / CONFIG.maxReverse, 0, .95));
+          forward += power * dt;
+        }
+        forward = clamp(forward, -CONFIG.maxReverse, CONFIG.maxSpeed);
+        if (this.handbrake) forward *= Math.exp(-.42 * dt);
+        else if (!input.throttle && !input.brake) forward *= Math.exp(-.48 * dt);
+        forward *= Math.exp(-.055 * dt);
+        if (Math.abs(forward) < .025 && !input.throttle && !input.brake) forward = 0;
+        const grip = this.handbrake ? 1.65 : lerp(8.5, 5.2, clamp(speed / CONFIG.maxSpeed, 0, 1));
+        lateral *= Math.exp(-grip * dt);
+        this.vx = sin * forward + cos * lateral;
+        this.vz = cos * forward - sin * lateral;
+        this.x += this.vx * dt; this.z += this.vz * dt;
+        this.resolveCollisions();
+        this.forwardSpeed = this.vx * sin + this.vz * cos;
+        this.lateralSpeed = this.vx * cos - this.vz * sin;
+        this.acceleration = damp(this.acceleration, (this.forwardSpeed - previousForward) / dt, 8, dt);
+        const currentSpeed = Math.hypot(this.vx, this.vz);
+        this.driftAngle = Math.atan2(this.lateralSpeed, Math.abs(this.forwardSpeed) + .5);
+        this.drifting = currentSpeed > 9 && Math.abs(this.driftAngle) > .115 && (Math.abs(this.steer) > .12 || this.handbrake);
+        this.driftAmount = damp(this.driftAmount, this.drifting ? clamp(Math.abs(this.driftAngle) / .65, .15, 1) : 0, this.drifting ? 9 : 5, dt);
+        if (this.drifting) {
+          const gain = currentSpeed * Math.abs(this.driftAngle) * dt * 11;
+          this.chain += gain; this.score += gain; this.chainIdle = 0;
+        } else {
+          this.chainIdle += dt;
+          if (this.chainIdle > 1.25) this.chain = 0;
+        }
+      }
+      resolveCollisions() {
+        const radius = CONFIG.carRadius, nearby = this.hash.query(this.x, this.z, 5);
+        let touched = false, strongestImpact = null;
+        for (let iteration = 0; iteration < 3; iteration++) {
+          let corrected = false;
+          const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
+          for (const offset of [-1.3, 0, 1.3]) {
+            let cx = this.x + sin * offset, cz = this.z + cos * offset;
+            for (const box of nearby) {
+              const qx = clamp(cx, box.minX, box.maxX), qz = clamp(cz, box.minZ, box.maxZ);
+              let dx = cx - qx, dz = cz - qz;
+              const distanceSq = dx * dx + dz * dz;
+              if (distanceSq >= radius * radius) continue;
+              let nx, nz, penetration;
+              if (distanceSq > 1e-9) {
+                const distance = Math.sqrt(distanceSq); nx = dx / distance; nz = dz / distance; penetration = radius - distance;
+              } else {
+                const choices = [
+                  { d: cx - box.minX, nx: -1, nz: 0 }, { d: box.maxX - cx, nx: 1, nz: 0 },
+                  { d: cz - box.minZ, nx: 0, nz: -1 }, { d: box.maxZ - cz, nx: 0, nz: 1 }
+                ].sort((a, b) => a.d - b.d)[0];
+                nx = choices.nx; nz = choices.nz; penetration = radius + choices.d;
+              }
+              this.x += nx * penetration; this.z += nz * penetration;
+              cx += nx * penetration; cz += nz * penetration;
+              const inward = this.vx * nx + this.vz * nz;
+              if (inward < 0) {
+                const impactSpeed = -inward;
+                if (impactSpeed > CONFIG.impactThreshold && this.impactCooldown <= 0 && (!strongestImpact || impactSpeed > strongestImpact.speed)) {
+                  strongestImpact = {
+                    speed: impactSpeed, x: qx + nx * .05, y: .65, z: qz + nz * .05,
+                    nx, nz, type: box.type
+                  };
+                }
+                this.vx -= inward * nx; this.vz -= inward * nz;
+              }
+              touched = true;
+              corrected = true;
+            }
+          }
+          if (!corrected) break;
+        }
+        if (strongestImpact) { this.impact = strongestImpact; this.impactCooldown = .2; }
+        if (touched) {
+          const slideDirection = Math.atan2(this.vx, this.vz);
+          const slideSpeed = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
+          if (slideSpeed > 4) {
+            const difference = Math.atan2(Math.sin(slideDirection - this.heading), Math.cos(slideDirection - this.heading));
+            this.heading += clamp(difference, -.05, .05);
+          }
+        }
+        const limit = CONFIG.worldLimit - 2.25;
+        const boundedX = clamp(this.x, -limit, limit), boundedZ = clamp(this.z, -limit, limit);
+        if (boundedX !== this.x) { this.x = boundedX; if (Math.sign(this.vx) === Math.sign(this.x)) this.vx = 0; }
+        if (boundedZ !== this.z) { this.z = boundedZ; if (Math.sign(this.vz) === Math.sign(this.z)) this.vz = 0; }
+      }
+    }
+
+
+    class RainSystem {
+      constructor(T, scene, count = CONFIG.rainDrops) {
+        this.T = T; this.count = count; this.random = mulberry32(CONFIG.seed + 9);
+        this.drops = new Float32Array(count * 4);
+        this.positions = new Float32Array(count * 6);
+        const geometry = new T.BufferGeometry();
+        geometry.setAttribute('position', new T.BufferAttribute(this.positions, 3).setUsage(T.DynamicDrawUsage));
+        const material = new T.LineBasicMaterial({ color: 0x8bcce5, transparent: true, opacity: .24, depthWrite: false, blending: T.AdditiveBlending });
+        this.lines = new T.LineSegments(geometry, material); this.lines.frustumCulled = false; scene.add(this.lines);
+        this.resetAround({ x: 0, z: 0 }, true);
+      }
+      resetAround(car, initial = false) {
+        for (let i = 0; i < this.count; i++) {
+          const p = i * 4;
+          this.drops[p] = car.x + (this.random() - .5) * 100;
+          this.drops[p + 1] = initial ? this.random() * 48 : 38 + this.random() * 12;
+          this.drops[p + 2] = car.z + (this.random() - .5) * 100;
+          this.drops[p + 3] = 38 + this.random() * 30;
+        }
+      }
+      update(dt, car) {
+        for (let i = 0; i < this.count; i++) {
+          const p = i * 4, v = i * 6;
+          let x = this.drops[p] + 5 * dt, y = this.drops[p + 1] - this.drops[p + 3] * dt, z = this.drops[p + 2] + 2 * dt;
+          if (y < 0 || Math.abs(x - car.x) > 55 || Math.abs(z - car.z) > 55) {
+            x = car.x + (this.random() - .5) * 100; y = 38 + this.random() * 12; z = car.z + (this.random() - .5) * 100;
+          }
+          this.drops[p] = x; this.drops[p + 1] = y; this.drops[p + 2] = z;
+          this.positions[v] = x; this.positions[v + 1] = y; this.positions[v + 2] = z;
+          this.positions[v + 3] = x - .09; this.positions[v + 4] = y + .85; this.positions[v + 5] = z - .04;
+        }
+        this.lines.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+
+    class SkidMarks {
+      constructor(T, scene, maxSegments = 1400) {
+        this.T = T; this.max = maxSegments; this.cursor = 0; this.count = 0; this.clock = 0;
+        this.positions = new Float32Array(maxSegments * 6); this.previous = null;
+        const geometry = new T.BufferGeometry();
+        geometry.setAttribute('position', new T.BufferAttribute(this.positions, 3).setUsage(T.DynamicDrawUsage));
+        geometry.setDrawRange(0, 0);
+        const material = new T.LineBasicMaterial({ color: 0x020409, transparent: true, opacity: .72, depthWrite: false });
+        this.lines = new T.LineSegments(geometry, material); this.lines.frustumCulled = false; scene.add(this.lines);
+      }
+      addSegment(a, b) {
+        const i = this.cursor * 6;
+        this.positions[i] = a[0]; this.positions[i + 1] = .038; this.positions[i + 2] = a[1];
+        this.positions[i + 3] = b[0]; this.positions[i + 4] = .038; this.positions[i + 5] = b[1];
+        this.cursor = (this.cursor + 1) % this.max; this.count = Math.min(this.count + 1, this.max);
+      }
+      update(dt, car, active = true) {
+        this.clock += dt;
+        if (!active || !car.drifting || this.clock < .035) { this.previous = null; return; }
+        this.clock = 0;
+        const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+        const current = [-1, 1].map((side) => [car.x - sin * 1.4 + cos * side, car.z - cos * 1.4 - sin * side]);
+        if (this.previous) for (let i = 0; i < 2; i++) this.addSegment(this.previous[i], current[i]);
+        this.previous = current;
+        this.lines.geometry.setDrawRange(0, this.count * 2);
+        this.lines.geometry.attributes.position.needsUpdate = true;
+      }
+      clear() { this.previous = null; this.count = this.cursor = 0; this.lines.geometry.setDrawRange(0, 0); }
+    }
+
+
+    class SparksSystem {
+      constructor(T, scene, capacity = 112) {
+        this.capacity = capacity; this.cursor = 0; this.active = 0;
+        this.random = mulberry32(CONFIG.seed + 33);
+        this.particles = Array.from({ length: capacity }, () => ({ life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0, r: 0, g: 0, b: 0 }));
+        this.positions = new Float32Array(capacity * 3); this.colors = new Float32Array(capacity * 3);
+        for (let i = 0; i < capacity; i++) this.positions[i * 3 + 1] = -100;
+        const geometry = new T.BufferGeometry();
+        geometry.setAttribute('position', new T.BufferAttribute(this.positions, 3).setUsage(T.DynamicDrawUsage));
+        geometry.setAttribute('color', new T.BufferAttribute(this.colors, 3).setUsage(T.DynamicDrawUsage));
+        this.points = new T.Points(geometry, new T.PointsMaterial({
+          size: .17, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 1,
+          depthWrite: false, blending: T.AdditiveBlending, toneMapped: false
+        }));
+        this.points.frustumCulled = false; this.points.renderOrder = 3; scene.add(this.points);
+      }
+      emit(x, y, z, nx, nz, count = 16, power = .5) {
+        const rnd = this.random;
+        for (let i = 0; i < count; i++) {
+          const index = this.cursor, offset = index * 3, p = this.particles[index];
+          this.cursor = (this.cursor + 1) % this.capacity;
+          const tangent = (rnd() * 2 - 1) * (4 + power * 8), normal = 1 + rnd() * (2 + power * 4);
+          p.vx = nx * normal - nz * tangent; p.vz = nz * normal + nx * tangent;
+          p.vy = .7 + rnd() * (2.4 + power * 3);
+          p.life = p.maxLife = .2 + rnd() * .38;
+          this.positions[offset] = x + nx * .12 + (rnd() - .5) * .25;
+          this.positions[offset + 1] = y + (rnd() - .5) * .3;
+          this.positions[offset + 2] = z + nz * .12 + (rnd() - .5) * .25;
+          if (rnd() < .74) { p.r = 2.4 + rnd(); p.g = .75 + rnd() * 1.2; p.b = .08 + rnd() * .18; }
+          else { p.r = .35; p.g = 1.65 + rnd() * .4; p.b = 2.4 + rnd() * .4; }
+          this.colors[offset] = p.r; this.colors[offset + 1] = p.g; this.colors[offset + 2] = p.b;
+        }
+        this.active = Math.max(this.active, 1);
+        this.points.geometry.attributes.position.needsUpdate = true;
+        this.points.geometry.attributes.color.needsUpdate = true;
+      }
+      update(dt) {
+        if (!this.active) return;
+        let alive = 0;
+        for (let i = 0; i < this.capacity; i++) {
+          const p = this.particles[i]; if (p.life <= 0) continue;
+          p.life -= dt; const offset = i * 3;
+          if (p.life <= 0) {
+            p.life = 0; this.positions[offset + 1] = -100;
+            this.colors[offset] = this.colors[offset + 1] = this.colors[offset + 2] = 0; continue;
+          }
+          p.vy -= 12 * dt;
+          let x = this.positions[offset] + p.vx * dt, y = this.positions[offset + 1] + p.vy * dt, z = this.positions[offset + 2] + p.vz * dt;
+          if (y < .04) { y = .04; p.vy *= -.28; p.vx *= .7; p.vz *= .7; }
+          this.positions[offset] = x; this.positions[offset + 1] = y; this.positions[offset + 2] = z;
+          const fade = p.life / p.maxLife, fadeSq = fade * fade;
+          this.colors[offset] = p.r * fadeSq; this.colors[offset + 1] = p.g * fadeSq; this.colors[offset + 2] = p.b * fadeSq;
+          alive++;
+        }
+        this.active = alive;
+        this.points.geometry.attributes.position.needsUpdate = true;
+        this.points.geometry.attributes.color.needsUpdate = true;
+      }
+      clear() {
+        for (let i = 0; i < this.capacity; i++) { this.particles[i].life = 0; this.positions[i * 3 + 1] = -100; }
+        this.colors.fill(0); this.active = 0; this.cursor = 0;
+        this.points.geometry.attributes.position.needsUpdate = true;
+        this.points.geometry.attributes.color.needsUpdate = true;
+      }
+    }
+
+    class SynthAudio {
+      constructor() { this.context = null; this.enabled = false; this.noiseBuffer = null; }
+      createGraph() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) throw new Error('Web Audio API não suportada neste browser.');
+        const ctx = this.context = new AudioContext();
+        this.master = ctx.createGain(); this.master.gain.value = 0;
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -16; compressor.ratio.value = 5;
+        this.master.connect(compressor); compressor.connect(ctx.destination);
+        this.engineFilter = ctx.createBiquadFilter(); this.engineFilter.type = 'lowpass'; this.engineFilter.frequency.value = 850;
+        this.engineGain = ctx.createGain(); this.engineGain.gain.value = .32;
+        this.engineFilter.connect(this.engineGain); this.engineGain.connect(this.master);
+        this.engineOsc = ctx.createOscillator(); this.engineOsc.type = 'sawtooth';
+        const engineLevel = ctx.createGain(); engineLevel.gain.value = .22;
+        this.engineOsc.connect(engineLevel); engineLevel.connect(this.engineFilter);
+        this.subOsc = ctx.createOscillator(); this.subOsc.type = 'triangle';
+        const subLevel = ctx.createGain(); subLevel.gain.value = .38;
+        this.subOsc.connect(subLevel); subLevel.connect(this.engineFilter);
+        this.engineOsc.start(); this.subOsc.start();
+        const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+        this.noiseBuffer = buffer;
+        let last = 0;
+        for (let i = 0; i < data.length; i++) { const white = Math.random() * 2 - 1; data[i] = last = (last + .025 * white) / 1.025; data[i] *= 3.5; }
+        const noise = ctx.createBufferSource(); noise.buffer = buffer; noise.loop = true;
+        this.driftFilter = ctx.createBiquadFilter(); this.driftFilter.type = 'bandpass'; this.driftFilter.Q.value = .65;
+        this.driftGain = ctx.createGain(); this.driftGain.gain.value = 0;
+        noise.connect(this.driftFilter); this.driftFilter.connect(this.driftGain); this.driftGain.connect(this.master);
+        const rainFilter = ctx.createBiquadFilter(); rainFilter.type = 'highpass'; rainFilter.frequency.value = 1700;
+        const rainGain = ctx.createGain(); rainGain.gain.value = .075;
+        noise.connect(rainFilter); rainFilter.connect(rainGain); rainGain.connect(this.master); noise.start();
+      }
+      async setEnabled(enabled) {
+        if (enabled) {
+          if (!this.context) this.createGraph();
+          await this.context.resume();
+        }
+        this.enabled = enabled;
+        if (this.context) this.master.gain.setTargetAtTime(enabled ? .3 : 0, this.context.currentTime, .06);
+        return enabled;
+      }
+      update(car, throttle, engineActive = true) {
+        if (!this.context || !this.enabled) return;
+        const now = this.context.currentTime;
+        if (!engineActive) {
+          this.engineGain.gain.setTargetAtTime(0, now, .025);
+          this.driftGain.gain.setTargetAtTime(0, now, .025);
+          return;
+        }
+        const speed = clamp(Math.abs(car.forwardSpeed) / CONFIG.maxSpeed, 0, 1);
+        const rpm = clamp(.12 + speed * .82 + throttle * .12 + Math.abs(car.lateralSpeed) * .004, 0, 1.15);
+        const frequency = 48 + rpm * 175;
+        this.engineOsc.frequency.setTargetAtTime(frequency, now, .045);
+        this.subOsc.frequency.setTargetAtTime(frequency * .5, now, .055);
+        this.engineFilter.frequency.setTargetAtTime(480 + rpm * 1650, now, .08);
+        this.engineGain.gain.setTargetAtTime(.26 + throttle * .15 + speed * .09, now, .08);
+        this.driftFilter.frequency.setTargetAtTime(750 + speed * 1700, now, .06);
+        this.driftGain.gain.setTargetAtTime(car.drifting ? .25 * car.driftAmount : 0, now, car.drifting ? .035 : .1);
+      }
+      impact(power = .5) {
+        if (!this.context || !this.enabled) return;
+        const ctx = this.context, now = ctx.currentTime, level = clamp(power, .2, 1);
+        const thump = ctx.createOscillator(), thumpGain = ctx.createGain();
+        thump.type = 'triangle';
+        thump.frequency.setValueAtTime(112 + level * 38, now);
+        thump.frequency.exponentialRampToValueAtTime(38, now + .24);
+        thumpGain.gain.setValueAtTime(.0001, now);
+        thumpGain.gain.exponentialRampToValueAtTime(.2 + level * .2, now + .008);
+        thumpGain.gain.exponentialRampToValueAtTime(.0001, now + .32);
+        thump.connect(thumpGain); thumpGain.connect(this.master);
+        thump.start(now); thump.stop(now + .34);
+        if (!this.noiseBuffer) return;
+        const clank = ctx.createBufferSource(), band = ctx.createBiquadFilter(), clankGain = ctx.createGain();
+        clank.buffer = this.noiseBuffer;
+        band.type = 'bandpass'; band.Q.value = 3.4;
+        band.frequency.setValueAtTime(1850 + level * 850, now);
+        band.frequency.exponentialRampToValueAtTime(620, now + .22);
+        clankGain.gain.setValueAtTime(.0001, now);
+        clankGain.gain.exponentialRampToValueAtTime(.08 + level * .17, now + .006);
+        clankGain.gain.exponentialRampToValueAtTime(.0001, now + .24);
+        clank.connect(band); band.connect(clankGain); clankGain.connect(this.master);
+        clank.start(now); clank.stop(now + .26);
+      }
+    }
+
+
+    class HUD {
+      constructor(city) {
+        this.city = city; this.map = $('minimap'); this.ctx = this.map.getContext('2d');
+        this.lastMap = 0; this.toastTimer = 0;
+        this.speed = $('speed'); this.gear = $('gear'); this.score = $('drift-score');
+        this.driftLabel = $('drift-label'); this.driftFill = $('drift-fill'); this.chain = $('drift-chain');
+      }
+      update(car, now) {
+        const kph = Math.round(Math.hypot(car.vx, car.vz) * 3.6);
+        this.speed.textContent = String(kph).padStart(3, '0');
+        this.gear.textContent = car.forwardSpeed < -.6 ? 'R' : kph < 2 ? 'N' : 'D';
+        this.score.textContent = String(Math.floor(car.score)).padStart(6, '0');
+        this.chain.textContent = car.chain > 0 ? `+${Math.floor(car.chain)}` : '';
+        this.driftLabel.textContent = car.drifting ? `DRIFT // ${Math.round(Math.abs(car.driftAngle) * 57.3)}°` : 'Drift standby';
+        this.driftLabel.classList.toggle('active', car.drifting);
+        this.driftFill.style.width = `${car.driftAmount * 100}%`;
+        const ix = clamp(Math.floor((car.x + CONFIG.halfCity) / CONFIG.pitch), 0, 5);
+        const iz = clamp(Math.floor((car.z + CONFIG.halfCity) / CONFIG.pitch), 0, 5);
+        $('district').textContent = `GRID ${String.fromCharCode(65 + ix)}${iz + 1}`;
+        if (now - this.lastMap > 80) { this.drawMap(car); this.lastMap = now; }
+      }
+      drawMap(car) {
+        const ctx = this.ctx, w = this.map.width, h = this.map.height;
+        const scale = (w - 44) / (CONFIG.worldLimit * 2), cx = w / 2, cy = h / 2;
+        const px = (x) => cx + x * scale, py = (z) => cy + z * scale;
+        ctx.clearRect(0, 0, w, h); ctx.fillStyle = 'rgba(2,8,16,.93)'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(66,163,181,.26)'; ctx.lineWidth = CONFIG.roadWidth * scale;
+        for (const road of this.city.roadLines) {
+          ctx.beginPath(); ctx.moveTo(px(road), py(-CONFIG.worldLimit)); ctx.lineTo(px(road), py(CONFIG.worldLimit)); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(px(-CONFIG.worldLimit), py(road)); ctx.lineTo(px(CONFIG.worldLimit), py(road)); ctx.stroke();
+        }
+        for (const b of this.city.buildings) {
+          ctx.fillStyle = ['rgba(45,116,130,.58)', 'rgba(129,47,101,.58)', 'rgba(73,67,135,.58)'][b.variant];
+          ctx.fillRect(px(b.x - b.w / 2), py(b.z - b.d / 2), b.w * scale, b.d * scale);
+        }
+        ctx.strokeStyle = 'rgba(83,246,255,.4)'; ctx.lineWidth = 2;
+        ctx.strokeRect(px(-CONFIG.worldLimit), py(-CONFIG.worldLimit), CONFIG.worldLimit * 2 * scale, CONFIG.worldLimit * 2 * scale);
+        const x = px(car.x), y = py(car.z), fx = Math.sin(car.heading), fy = Math.cos(car.heading);
+        ctx.save(); ctx.shadowColor = '#53f6ff'; ctx.shadowBlur = 14; ctx.fillStyle = '#d9fdff';
+        ctx.beginPath(); ctx.moveTo(x + fx * 11, y + fy * 11);
+        ctx.lineTo(x - fx * 7 + fy * 6, y - fy * 7 - fx * 6);
+        ctx.lineTo(x - fx * 7 - fy * 6, y - fy * 7 + fx * 6); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      toast(message) {
+        const element = $('toast'); element.textContent = message; element.classList.add('show');
+        clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => element.classList.remove('show'), 1500);
+      }
+    }
+
+
+    class Game {
+      constructor(T) {
+        this.T = T; this.started = false; this.hasEntered = false; this.shake = 0;
+        this.accumulator = 0; this.lastTime = 0; this.elapsed = 0;
+        this.input = new InputController(); this.audio = new SynthAudio();
+        this.scene = new T.Scene(); this.scene.background = new T.Color(0x030711);
+        this.scene.fog = new T.FogExp2(0x07111e, .0085);
+        this.camera = new T.PerspectiveCamera(63, innerWidth / innerHeight, .1, 420);
+        this.renderer = new T.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); this.renderer.setSize(innerWidth, innerHeight);
+        this.renderer.outputColorSpace = T.SRGBColorSpace; this.renderer.toneMapping = T.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.05;
+        const hemi = new T.HemisphereLight(0x5995c4, 0x08101a, 1.35); this.scene.add(hemi);
+        const moon = new T.DirectionalLight(0x9ebdff, 1.8); moon.position.set(-35, 70, -25); this.scene.add(moon);
+        const rim = new T.DirectionalLight(0xff3baf, .65); rim.position.set(45, 22, 50); this.scene.add(rim);
+        this.textures = new TextureFactory(T); this.city = new City(T, this.scene, this.textures).build();
+        this.car = new ArcadeCar(this.city); this.vehicle = new VehicleVisual(T, this.scene);
+        this.rain = new RainSystem(T, this.scene, innerWidth < 700 ? 800 : CONFIG.rainDrops);
+        this.skids = new SkidMarks(T, this.scene); this.hud = new HUD(this.city);
+        this.sparks = new SparksSystem(T, this.scene);
+        this.input.onReset = () => this.reposition();
+        this.input.onMenu = () => this.openMenu();
+        window.addEventListener('resize', () => this.resize());
+        $('audio-button').addEventListener('click', () => this.toggleAudio());
+        $('menu-button').addEventListener('click', () => this.openMenu());
+        $('restart-button').addEventListener('click', () => this.newSession());
+        this.vehicle.update(0, this.car); this.hud.update(this.car, performance.now());
+        this.updateCamera(1, true);
+      }
+      async initPostprocessing() {
+        this.composer = null;
+        try {
+          const [core, composer, render, bloom, output] = await Promise.all([
+            import('three'),
+            import('three/addons/postprocessing/EffectComposer.js'),
+            import('three/addons/postprocessing/RenderPass.js'),
+            import('three/addons/postprocessing/UnrealBloomPass.js'),
+            import('three/addons/postprocessing/OutputPass.js')
+          ]);
+          const composerInstance = new composer.EffectComposer(this.renderer);
+          composerInstance.addPass(new render.RenderPass(this.scene, this.camera));
+          composerInstance.addPass(new bloom.UnrealBloomPass(new core.Vector2(innerWidth, innerHeight), .7, .48, .72));
+          composerInstance.addPass(new output.OutputPass());
+          this.composer = composerInstance;
+          $('render-status').textContent = 'UNREAL BLOOM // ON';
+        } catch (error) {
+          console.warn('Bloom indisponível; a usar renderização direta.', error);
+          this.composer = null; $('render-status').textContent = 'RENDER DIRETO // FALLBACK';
+        }
+      }
+      resize() {
+        this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
+        this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); this.renderer.setSize(innerWidth, innerHeight);
+        if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(innerWidth, innerHeight); }
+      }
+      ready() {
+        const button = $('start-button'); button.disabled = false; button.textContent = 'ENTRAR NA CIDADE';
+        button.addEventListener('click', () => this.enterCity());
+        $('boot').setAttribute('aria-hidden', 'false');
+        document.body.dataset.ready = 'true';
+        requestAnimationFrame((time) => this.frame(time));
+      }
+      async enterCity() {
+        if (this.started) return;
+        this.started = true; this.accumulator = 0;
+        const boot = $('boot'); boot.classList.add('hidden'); boot.setAttribute('aria-hidden', 'true');
+        if (document.activeElement && boot.contains(document.activeElement)) document.activeElement.blur();
+        $('menu-button').disabled = false; $('restart-button').hidden = true;
+        if (!this.hasEntered) {
+          this.hasEntered = true;
+          try { await this.audio.setEnabled(true); } catch (error) { console.warn('Áudio não autorizado:', error); }
+        }
+        this.syncAudioButton();
+      }
+      openMenu() {
+        if (!this.started) return;
+        this.started = false; this.accumulator = 0; this.shake = 0; this.input.down.clear();
+        this.car.impact = null;
+        const boot = $('boot'); boot.classList.remove('hidden'); boot.setAttribute('aria-hidden', 'false');
+        $('menu-button').disabled = true; $('restart-button').hidden = false;
+        $('boot-eyebrow').textContent = 'Sessão em pausa // Setor 07';
+        $('boot-description').textContent = 'A cidade continua a chover. Retoma a sessão exatamente onde paraste ou abre uma nova corrida.';
+        $('start-button').textContent = 'ENTRAR NA CIDADE';
+        setTimeout(() => { if (!this.started) $('start-button').focus({ preventScroll: true }); }, 80);
+      }
+      newSession() {
+        this.input.down.clear(); this.accumulator = 0; this.shake = 0;
+        this.car.resetSession(); this.skids.clear(); this.sparks.clear();
+        this.vehicle.update(0, this.car); this.updateCamera(1, true);
+        this.hud.lastMap = 0; this.hud.update(this.car, performance.now());
+        $('boot-eyebrow').textContent = 'Midnight arcade protocol';
+        $('boot-description').textContent = 'Uma cidade aberta, asfalto molhado e nenhuma rota obrigatória. Acelera, atravessa a grelha e mantém o carro de lado para somar pontos.';
+        this.enterCity();
+      }
+      reposition() {
+        if (!this.started) return;
+        this.car.reposition(); this.skids.clear(); this.sparks.clear(); this.shake = 0; this.accumulator = 0;
+        this.vehicle.update(0, this.car); this.updateCamera(1, true); this.hud.toast('VEÍCULO REPOSICIONADO');
+      }
+      handleImpact(impact) {
+        const power = clamp((impact.speed - CONFIG.impactThreshold) / (CONFIG.maxSpeed - CONFIG.impactThreshold), 0, 1);
+        this.shake = Math.max(this.shake, .085 + power * .3);
+        const count = Math.round(12 + power * 18);
+        this.sparks.emit(impact.x, impact.y, impact.z, impact.nx, impact.nz, count, power);
+        this.audio.impact(.25 + power * .75);
+      }
+      async toggleAudio() {
+        const button = $('audio-button'); button.disabled = true;
+        try { await this.audio.setEnabled(!this.audio.enabled); }
+        catch (error) { this.hud.toast('ÁUDIO INDISPONÍVEL'); console.warn(error); }
+        finally { button.disabled = false; this.syncAudioButton(); }
+      }
+      syncAudioButton() {
+        const button = $('audio-button'); button.textContent = `SOM: ${this.audio.enabled ? 'ON' : 'OFF'}`;
+        button.setAttribute('aria-pressed', String(this.audio.enabled));
+      }
+      updateCamera(dt, snap = false) {
+        const car = this.car, sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+        const speed = Math.hypot(car.vx, car.vz), distance = 8.4 + speed * .045;
+        const desired = new this.T.Vector3(car.x - sin * distance, 5.1 + speed * .018, car.z - cos * distance);
+        const target = new this.T.Vector3(car.x + sin * 5.2, 1.05, car.z + cos * 5.2);
+        if (snap) this.camera.position.copy(desired);
+        else this.camera.position.lerp(desired, 1 - Math.exp(-5.5 * dt));
+        this.cameraLook = this.cameraLook || target.clone();
+        this.cameraLook.lerp(target, snap ? 1 : 1 - Math.exp(-8 * dt)); this.camera.lookAt(this.cameraLook);
+        this.camera.fov = damp(this.camera.fov, 63 + clamp(speed / CONFIG.maxSpeed, 0, 1) * 9, 4, dt);
+        this.camera.updateProjectionMatrix();
+        if (this.shake > .001) {
+          const t = this.elapsed, amp = this.shake;
+          this.camera.position.x += Math.sin(t * 137) * amp;
+          this.camera.position.y += Math.sin(t * 173 + 1.7) * amp * .65;
+          this.camera.rotation.z += Math.sin(t * 119) * amp * .045;
+          this.shake *= Math.exp(-8.5 * dt);
+        } else this.shake = 0;
+      }
+      frame(time) {
+        const rawDt = this.lastTime ? (time - this.lastTime) / 1000 : 1 / 60;
+        const dt = Math.min(rawDt, .06); this.lastTime = time; this.elapsed += dt;
+        const driving = this.started && !document.hidden;
+        const controls = driving ? this.input.read() : { throttle: 0, brake: 0, steer: 0, handbrake: false };
+        if (driving) {
+          this.accumulator = Math.min(this.accumulator + dt, CONFIG.fixedStep * 8);
+          while (this.accumulator >= CONFIG.fixedStep) {
+            this.car.step(CONFIG.fixedStep, controls); this.accumulator -= CONFIG.fixedStep;
+            if (this.car.impact) this.handleImpact(this.car.impact);
+          }
+        }
+        this.vehicle.update(dt, this.car, driving); this.rain.update(dt, this.car); this.skids.update(dt, this.car, driving);
+        this.sparks.update(dt); this.updateCamera(dt); this.hud.update(this.car, time);
+        this.audio.update(this.car, controls.throttle, driving);
+        try {
+          if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
+          if (document.body.dataset.rendered !== 'true') document.body.dataset.rendered = 'true';
+        } catch (error) {
+          if (this.composer) {
+            console.warn('Falha no pós-processamento; fallback ativado.', error);
+            this.composer.dispose(); this.composer = null; $('render-status').textContent = 'RENDER DIRETO // FALLBACK';
+            this.renderer.render(this.scene, this.camera);
+          } else throw error;
+        }
+        requestAnimationFrame((next) => this.frame(next));
+      }
+    }
+
+    async function bootstrap() {
+      const startButton = $('start-button');
+      try {
+        const T = await import('three');
+        const game = new Game(T);
+        await game.initPostprocessing();
+        game.ready();
+      } catch (error) {
+        console.error('Falha ao iniciar NEON//DRIFT:', error);
+        startButton.textContent = 'TENTAR NOVAMENTE';
+        startButton.disabled = false; startButton.onclick = () => location.reload();
+        $('boot-error').textContent = `Não foi possível iniciar o motor 3D.\nVerifica a ligação ao CDN e o suporte WebGL.\n${error.message}`;
+        $('render-status').textContent = 'RENDER // ERRO';
+      }
+    }
+    bootstrap();
+
+
+  </script>
+
+</body>
+</html>
