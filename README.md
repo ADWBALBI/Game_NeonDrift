@@ -25,7 +25,13 @@ Para jogar localmente, inicia um servidor na pasta do projeto (por exemplo, `pyt
 ## Modos
 
 - **Modo livre:** condução livre pela grelha da cidade, sem cronómetro obrigatório.
-- **Rota arcade (`C`):** sequência de 8 checkpoints com pilar luminoso e seta direcional. O cronómetro arranca ao ativar a rota e o melhor tempo fica guardado no `localStorage` do browser. O recorde aparece no HUD e no menu de pausa; `NOVA SESSÃO` reinicia o carro, o trânsito e a rota.
+- **Rota arcade (`C`):** sequência de 8 checkpoints com pilar luminoso e seta direcional. O cronómetro arranca ao ativar a rota e o melhor tempo fica guardado no `localStorage` do browser. Ao passar o 8.º checkpoint a prova termina com o ecrã **ROTA CONCLUÍDA** (tempo final, melhor tempo e indicação `NOVO RECORDE`), com as ações **CORRER DE NOVO**, **MODO LIVRE** e **MENU**. `C` alterna entre modo livre e rota ou reinicia a rota; `Esc`/`MENU` pausa a sessão e mostra o recorde; `NOVA SESSÃO` reinicia o carro, o trânsito, os cones e a rota.
+
+## Cidade viva
+
+- Tráfego instanciado nas 7×7 avenidas, com semáforos nos cruzamentos, curvas de 90° ocasionais (respeitando o semáforo e o espaço livre) e limites dentro do perímetro da cidade.
+- Colisões com o trânsito têm física leve por veículo (impulso, guinada temporária e recuperação) para impactos frontais, laterais e traseiros, com faíscas, tremor de câmara e som sintetizado.
+- Drones voadores, cones derrubáveis e barreiras decorativas completam a atmosfera.
 
 ## Tecnologia
 
